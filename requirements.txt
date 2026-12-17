@@ -1,0 +1,6 @@
+PyMuPDF
+python-docx
+scikit-learn
+fastapi
+uvicorn
+pydantic

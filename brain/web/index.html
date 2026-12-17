@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Brain</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  form { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  input { flex: 1; padding: .5rem; }
+  li { margin-bottom: 1rem; overflow-wrap: anywhere; }
+</style>
+<h1>Second Brain</h1>
+<form id="index"><input name="directory" placeholder="Folder to index" required><button>Index</button></form>
+<form id="search">
+  <input name="q" placeholder="Search your files" required>
+  <select name="mode"><option>hybrid</option><option>bm25</option><option>tfidf</option><option>semantic</option></select>
+  <button>Search</button>
+</form>
+<p id="status" role="status"></p>
+<ol id="results"></ol>
+<script>
+const status = document.getElementById("status");
+const list = document.getElementById("results");
+
+async function call(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+
+function onSubmit(id, handler) {
+  document.getElementById(id).addEventListener("submit", async (event) => {
+    event.preventDefault();
+    status.textContent = "Working…";
+    try { await handler(Object.fromEntries(new FormData(event.target))); }
+    catch (error) { status.textContent = error.message; }
+  });
+}
+
+onSubmit("index", async (data) => {
+  const s = await call("/api/index", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+  });
+  status.textContent = `Indexed ${s.indexed}, unchanged ${s.unchanged}, removed ${s.removed}, failed ${s.failed}`;
+});
+
+onSubmit("search", async (data) => {
+  const results = await call(`/api/search?${new URLSearchParams(data)}`);
+  status.textContent = `${results.length} result(s)`;
+  list.replaceChildren(...results.map((r) => {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    const snippet = document.createElement("div");
+    title.textContent = r.path;
+    snippet.textContent = r.snippet;
+    item.append(title, snippet);
+    return item;
+  }));
+});
+</script>

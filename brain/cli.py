@@ -1,40 +1,37 @@
 import argparse
 
-from .scanner import scan_directory
+from .indexer import index_directory
+from .search.engine import MODES, SearchEngine
+from .storage import Storage
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Second Brain - local file intelligence"
-    )
+    parser = argparse.ArgumentParser(description="Second Brain - local file intelligence")
+    parser.add_argument("--db", default="brain.db", help="SQLite database file")
+    commands = parser.add_subparsers(dest="command", required=True)
 
-    subparsers = parser.add_subparsers(dest="command")
+    index = commands.add_parser("index", help="Index a directory")
+    index.add_argument("directory")
 
-    index_parser = subparsers.add_parser(
-        "index",
-        help="Scan a directory"
-    )
+    search = commands.add_parser("search", help="Search indexed files")
+    search.add_argument("query")
+    search.add_argument("--mode", choices=MODES, default="hybrid")
+    search.add_argument("--limit", type=int, default=5)
 
-    index_parser.add_argument(
-        "directory",
-        help="Directory to scan"
-    )
-
+    commands.add_parser("serve", help="Start the web app on localhost:8000")
     args = parser.parse_args()
 
     if args.command == "index":
-        files = scan_directory(args.directory)
+        print(index_directory(args.directory, Storage(args.db)))
+    elif args.command == "search":
+        engine = SearchEngine(Storage(args.db).load_chunks())
+        for result in engine.search(args.query, args.mode, args.limit):
+            print(f"{result.score:8.4f}  {result.path} [chunk {result.chunk_index}]")
+    else:
+        import uvicorn
 
-        print("\n🧠 Second Brain")
-        print(f"\nScanning: {args.directory}")
-        print(f"Found {len(files)} supported files\n")
-
-        for file in files[:20]:
-            print(
-                f"{file.extension:6} "
-                f"{file.size:10} bytes "
-                f"{file.path}"
-            )
+        from .api import create_app
+        uvicorn.run(create_app(args.db), host="127.0.0.1", port=8000)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ def scan_directory(root: str) -> list[FileMetadata]:
     files = []
 
     for path in root_path.rglob("*"):
-        if any(part in IGNORED_DIRECTORIES for part in path.parts):
+        if any(part in IGNORED_DIRECTORIES for part in path.relative_to(root_path).parts):
             continue
 
         if not path.is_file():
